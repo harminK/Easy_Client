@@ -1,0 +1,1 @@
+const a="rgba(234, 112, 112,0.2)",r="#1E90FF",s="rgba(192,192,192,1)",g="#4361ee",t="#1E90FF",o="linear-gradient(rgb(255 225 209), rgb(249 159 159))",n="rgba(75,12,192,1)",e="rgba(75,12,192,0.2)";export{n as a,o as b,a as c,s as g,g as l,t as m,r as o,e as p};

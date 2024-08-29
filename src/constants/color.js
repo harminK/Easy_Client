@@ -1,6 +1,4 @@
-// export const orangeLight = "rgba(234, 112, 112,0.2)";
-
-export const orangeLightss = "rgba(234, 112, 112,0.2)";
+export const orangeLight = "rgba(234, 112, 112,0.2)";
 export const orange = "#1E90FF";
 
 export const grayColor = "rgba(192,192,192,1)"; // Silver color

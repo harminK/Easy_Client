@@ -18,7 +18,7 @@ const FileMenu = ({ anchorE1, chatId }) => {
 
   const imageRef = useRef(null);
   const audioRef = useRef(null);
-  const videoRef = useRef(null);
+  // const videoRef = useRef(null);
   const fileRef = useRef(null);
 
   const [sendAttachments] = useSendAttachmentsMutation();
@@ -27,7 +27,7 @@ const FileMenu = ({ anchorE1, chatId }) => {
 
   const selectImage = () => imageRef.current?.click();
   const selectAudio = () => audioRef.current?.click();
-  const selectVideo = () => videoRef.current?.click();
+  // const selectVideo = () => videoRef.current?.click();
   const selectFile = () => fileRef.current?.click();
 
   const fileChangeHandler = async (e, key) => {
@@ -118,7 +118,7 @@ const FileMenu = ({ anchorE1, chatId }) => {
             />
           </MenuItem>
 
-          <MenuItem onClick={selectVideo}>
+          {/* <MenuItem onClick={selectVideo}>
             <Tooltip title="Video">
               <VideoFileIcon sx={{ color: "#2196f3" }} />
             </Tooltip>
@@ -133,7 +133,7 @@ const FileMenu = ({ anchorE1, chatId }) => {
               onChange={(e) => fileChangeHandler(e, "Videos")}
               ref={videoRef}
             />
-          </MenuItem>
+          </MenuItem> */}
 
           <MenuItem onClick={selectFile}>
             <Tooltip title="File">
