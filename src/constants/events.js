@@ -16,6 +16,7 @@ const CHAT_LEAVED = "CHAT_LEAVED";
 const ONLINE_USERS = "ONLINE_USERS";
 
 const USER_LOGIN = "USER_LOGIN";
+const MESSAGE_ERROR = "MESSAGE_ERROR";
 
 export {
   ALERT,
@@ -30,4 +31,6 @@ export {
   CHAT_LEAVED,
   ONLINE_USERS,
   USER_LOGIN,
+  MESSAGE_ERROR,
 };
+

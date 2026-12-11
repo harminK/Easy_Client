@@ -6,15 +6,11 @@ import React, {
   useState,
 } from "react";
 import AppLayout from "../components/layout/AppLayout";
-import { IconButton, Skeleton, Stack } from "@mui/material";
-import { grayColor, orange } from "../constants/color";
-import {
-  AttachFile as AttachFileIcon,
-  Send as SendIcon,
-} from "@mui/icons-material";
-import { InputBox } from "../components/styles/StyledComponents";
+import { Skeleton, Stack } from "@mui/material";
+import { grayColor } from "../constants/color";
 import FileMenu from "../components/dialogs/FileMenu";
 import MessageComponent from "../components/shared/MessageComponent";
+import ChatInput from "../components/chat/ChatInput";
 import { getSocket } from "../socket";
 import {
   ALERT,
@@ -23,6 +19,7 @@ import {
   NEW_MESSAGE,
   START_TYPING,
   STOP_TYPING,
+  MESSAGE_ERROR,
 } from "../constants/events";
 import { useChatDetailsQuery, useGetMessagesQuery } from "../redux/api/api";
 import { useErrors, useSocketEvents } from "../hooks/hook";
@@ -32,6 +29,9 @@ import { setIsFileMenu } from "../redux/reducers/misc";
 import { removeNewMessagesAlert } from "../redux/reducers/chat";
 import { TypingLoader } from "../components/layout/Loaders";
 import { useNavigate } from "react-router-dom";
+import filterMessage, { setClientBannedWords } from "../utils/filterMessage";
+import axios from "axios";
+import { server } from "../constants/config";
 
 const Chat = ({ chatId, user }) => {
   const socket = getSocket();
@@ -45,6 +45,7 @@ const Chat = ({ chatId, user }) => {
   const [messages, setMessages] = useState([]);
   const [page, setPage] = useState(1);
   const [fileMenuAnchor, setFileMenuAnchor] = useState(null);
+  const [serverWarning, setServerWarning] = useState("");
 
   const [IamTyping, setIamTyping] = useState(false);
   const [userTyping, setUserTyping] = useState(false);
@@ -69,8 +70,30 @@ const Chat = ({ chatId, user }) => {
 
   const members = chatDetails?.data?.chat?.member;
 
-  const messageOnChange = (e) => {
-    setMessage(e.target.value);
+  // Optionally load dynamic banned words from server on mount
+  useEffect(() => {
+    axios
+      .get(`${server}/api/v1/chat/banned-words`, { withCredentials: true })
+      .then(({ data }) => {
+        if (data?.data) {
+          setClientBannedWords({
+            words: data.data.bannedWords,
+            partialMatch: data.data.partialMatch,
+          });
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const messageOnChange = (eOrVal) => {
+    const val =
+      typeof eOrVal === "string" ? eOrVal : eOrVal?.target?.value || "";
+    setMessage(val);
+
+    if (serverWarning) {
+      const check = filterMessage(val);
+      if (!check.isBanned) setServerWarning("");
+    }
 
     if (!IamTyping) {
       socket.emit(START_TYPING, { members, chatId });
@@ -82,7 +105,7 @@ const Chat = ({ chatId, user }) => {
     typingTimeout.current = setTimeout(() => {
       socket.emit(STOP_TYPING, { members, chatId });
       setIamTyping(false);
-    }, [2000]);
+    }, 2000);
   };
 
   const handleFileOpen = (e) => {
@@ -90,14 +113,23 @@ const Chat = ({ chatId, user }) => {
     setFileMenuAnchor(e.currentTarget);
   };
 
-  const submitHandler = (e) => {
-    e.preventDefault();
+  const handleSendMessage = (content) => {
+    const textToSend = content || message;
+    if (!textToSend.trim()) return;
 
-    if (!message.trim()) return;
+    // Validate on client before emit
+    const filterResult = filterMessage(textToSend);
+    if (filterResult.isBanned) {
+      setServerWarning(
+        filterResult.warning || "Your message contains inappropriate content."
+      );
+      return;
+    }
 
     // Emitting the message to the server
-    socket.emit(NEW_MESSAGE, { chatId, members, message });
+    socket.emit(NEW_MESSAGE, { chatId, members, message: textToSend });
     setMessage("");
+    setServerWarning("");
   };
 
   useEffect(() => {
@@ -166,11 +198,22 @@ const Chat = ({ chatId, user }) => {
     [chatId]
   );
 
+  const messageErrorListener = useCallback(
+    (data) => {
+      if (data?.chatId && data.chatId !== chatId) return;
+      setServerWarning(
+        data?.message || "Your message contains inappropriate content."
+      );
+    },
+    [chatId]
+  );
+
   const eventHandler = {
     [ALERT]: alertListener,
     [NEW_MESSAGE]: newMessagesListener,
     [START_TYPING]: startTypingListener,
     [STOP_TYPING]: stopTypingListener,
+    [MESSAGE_ERROR]: messageErrorListener,
   };
 
   useSocketEvents(socket, eventHandler);
@@ -204,53 +247,14 @@ const Chat = ({ chatId, user }) => {
         <div ref={bottomRef} />
       </Stack>
 
-      <form
-        style={{
-          height: "10%",
-        }}
-        onSubmit={submitHandler}
-      >
-        <Stack
-          direction={"row"}
-          height={"100%"}
-          padding={"1rem"}
-          alignItems={"center"}
-          position={"relative"}
-        >
-          <IconButton
-            sx={{
-              position: "absolute",
-              left: "1.5rem",
-              rotate: "30deg",
-            }}
-            onClick={handleFileOpen}
-          >
-            <AttachFileIcon />
-          </IconButton>
-
-          <InputBox
-            placeholder="Type Message Here..."
-            value={message}
-            onChange={messageOnChange}
-          />
-
-          <IconButton
-            type="submit"
-            sx={{
-              rotate: "-30deg",
-              bgcolor: orange,
-              color: "white",
-              marginLeft: "1rem",
-              padding: "0.5rem",
-              "&:hover": {
-                bgcolor: "error.dark",
-              },
-            }}
-          >
-            <SendIcon />
-          </IconButton>
-        </Stack>
-      </form>
+      <ChatInput
+        message={message}
+        setMessage={messageOnChange}
+        onSendMessage={handleSendMessage}
+        onFileOpen={handleFileOpen}
+        externalWarning={serverWarning}
+        onClearExternalWarning={() => setServerWarning("")}
+      />
 
       <FileMenu anchorE1={fileMenuAnchor} chatId={chatId} />
     </Fragment>
